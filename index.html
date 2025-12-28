@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中法科技与文化之旅-六年级乐学嘉年华</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: white;
+            overflow-x: hidden;
+        }
+
+        /* Type 1: City Cards */
+        .city-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .city-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px -5px rgba(255, 255, 255, 0.1), 0 8px 10px -6px rgba(255, 255, 255, 0.1);
+        }
+        .city-card.correct {
+            border: 4px solid #fbbf24; /* Amber 400 */
+            box-shadow: 0 0 20px #fbbf24;
+        }
+        .city-card.wrong {
+            border: 4px solid #ef4444; /* Red 500 */
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        /* Type 2: Tech Options */
+        .tech-option {
+            transition: all 0.2s;
+        }
+        .tech-option:hover {
+            background-color: #334155;
+            transform: translateX(5px);
+        }
+        .tech-option.correct {
+            background-color: #22c55e; /* Green 500 */
+            border-color: #22c55e;
+            color: white;
+        }
+        .tech-option.wrong {
+            background-color: #ef4444; /* Red 500 */
+            border-color: #ef4444;
+            color: white;
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        /* Map styling */
+        .map-dot {
+            transition: all 0.5s ease;
+            fill: #475569; /* Slate 600 */
+            r: 1.5;
+        }
+        .map-dot.active {
+            fill: #fbbf24; /* Amber 400 */
+            r: 3;
+            filter: drop-shadow(0 0 2px #fbbf24);
+        }
+        .map-line {
+            stroke: #fbbf24;
+            stroke-width: 0.5;
+            stroke-dasharray: 100;
+            stroke-dashoffset: 100;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+        .map-line.animate {
+            opacity: 0.6;
+            animation: drawLine 1s forwards;
+        }
+        @keyframes drawLine {
+            to { stroke-dashoffset: 0; }
+        }
+
+        /* Image overlay gradient */
+        .card-overlay {
+            background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0) 60%);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center">
+
+    <!-- Header -->
+    <header class="w-full p-6 text-center bg-slate-800 shadow-lg border-b border-slate-700">
+        <h1 class="text-2xl sm:text-3xl md:text-4xl font-bold text-amber-400">
+            <i class="fa-solid fa-rocket mr-2"></i> 
+            中法科技与文化之旅
+        </h1>
+        <p id="header-subtitle" class="text-slate-400 mt-2">准备好迎接挑战了吗？</p>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="flex-grow flex flex-col items-center justify-center w-full max-w-5xl px-2 sm:px-4 py-4 sm:py-8">
+        
+        <!-- Score/Progress -->
+        <div class="w-full flex justify-between items-center mb-6 text-sm md:text-base">
+            <div class="bg-slate-800 px-4 py-2 rounded-full border border-slate-700">
+                <span class="text-slate-400">当前进度:</span>
+                <span id="score-display" class="font-bold text-amber-400 ml-1">0 / 2</span>
+            </div>
+            <button onclick="resetGame()" class="text-slate-500 hover:text-white transition text-xs underline">
+                重置挑战
+            </button>
+        </div>
+
+        <!-- Question Title -->
+        <h2 id="question-title" class="text-xl sm:text-2xl text-white font-bold mb-4 md:mb-6 text-center"></h2>
+
+        <!-- Cards Container (Dynamic Content) -->
+        <div id="cards-container" class="w-full mb-10 min-h-[300px] flex flex-col md:flex-row items-center justify-center gap-6">
+            <!-- Cards/Content will be injected here by JS -->
+            <div class="h-64 w-full rounded-xl bg-slate-800 animate-pulse"></div>
+        </div>
+
+        <!-- Feedback Message -->
+        <div id="feedback-area" class="h-12 w-full text-center mb-4">
+            <p id="feedback-text" class="text-xl font-bold hidden"></p>
+        </div>
+
+        <!-- Visualization Map (Only for Type 1, but kept in DOM to maintain state if needed) -->
+        <div id="map-container" class="w-full bg-slate-800 rounded-xl p-4 border border-slate-700 shadow-2xl relative overflow-hidden hidden">
+            <h3 class="text-xs text-slate-500 absolute top-2 left-4 uppercase tracking-wider">World Map Status</h3>
+            <!-- SVG Map -->
+            <svg id="world-map" viewBox="0 0 200 100" class="w-full h-auto" style="background-color: #1e293b;">
+                <!-- Simplified World Landmass Outline (Rough Approximation for visual context) -->
+                <!-- Eurasia -->
+                <path d="M90 25 Q110 20 130 25 T160 30 T170 50 T150 60 T130 55 T100 50 T90 40 Z" fill="#334155" />
+                <!-- Africa (Tip) -->
+                <path d="M90 50 Q100 60 105 70 T95 80 T85 60 Z" fill="#334155" />
+                
+                <!-- Grid lines -->
+                <line x1="0" y1="50" x2="200" y2="50" stroke="#334155" stroke-width="0.5" stroke-dasharray="2 2" />
+                <line x1="100" y1="0" x2="100" y2="100" stroke="#334155" stroke-width="0.5" stroke-dasharray="2 2" />
+
+                <!-- Cities dots will be injected here -->
+            </svg>
+        </div>
+
+    </main>
+
+    <!-- Audio Elements (Removed) -->
+
+    <!-- Success Modal / Overlay -->
+    <div id="modal-backdrop" class="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+        <div class="bg-slate-800 p-6 sm:p-8 rounded-2xl border border-amber-500 text-center max-w-sm mx-4 shadow-2xl transform transition-all scale-100">
+            <div id="modal-icon" class="text-5xl mb-4">🎉</div>
+            <h2 id="modal-title" class="text-xl sm:text-2xl font-bold text-white mb-2">太棒了！</h2>
+            <p id="modal-message" class="text-slate-300 mb-6">本题挑战成功！</p>
+            <button onclick="nextStep()" id="modal-btn" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-3 px-8 rounded-full transition w-full">
+                继续挑战
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* ================= DATA ================= */
+        // Type 1 Data: Cities
+        const cityData = [
+            {
+                id: 1,
+                china: { name: "北京", pinyin: "Beijing", img: "img/北京.jpg", x: 153, y: 35 },
+                france: { name: "巴黎", pinyin: "Paris", img: "img/巴黎.jpg", x: 96, y: 33 }
+            },
+            {
+                id: 2,
+                china: { name: "上海", pinyin: "Shanghai", img: "img/上海.jpg", x: 155, y: 42 },
+                france: { name: "马赛", pinyin: "Marseille", img: "img/马赛.jpg", x: 97, y: 38 }
+            },
+            {
+                id: 3,
+                china: { name: "成都", pinyin: "Chengdu", img: "img/成都.jpg", x: 142, y: 43 },
+                france: { name: "里昂", pinyin: "Lyon", img: "img/里昂.jpg", x: 97, y: 36 }
+            },
+            {
+                id: 4,
+                china: { name: "西安", pinyin: "Xi'an", img: "img/西安.jpg", x: 146, y: 40 },
+                france: { name: "尼斯", pinyin: "Nice", img: "img/尼斯.jpg", x: 98, y: 38 }
+            },
+            {
+                id: 5,
+                china: { name: "广州", pinyin: "Guangzhou", img: "img/广州.jpg", x: 149, y: 48 },
+                france: { name: "波尔多", pinyin: "Bordeaux", img: "img/波尔多.jpg", x: 94, y: 37 }
+            }
+        ];
+
+        // Type 2 Data: Tech Scenarios
+        const techData = [
+            {
+                id: 101,
+                image: "img/温控.jpg",
+                name: "智能家居温控系统",
+                question: "在该系统中，【温度传感器】属于哪个环节？",
+                options: [
+                    { text: "输入 (Input)", correct: true },
+                    { text: "计算 (Processing)", correct: false },
+                    { text: "输出 (Output)", correct: false }
+                ]
+            },
+            {
+                id: 102,
+                image: "img/人脸识别.jpg",
+                name: "人脸识别门禁",
+                question: "在该系统中，【摄像头拍摄脸部图像】属于哪个环节？",
+                options: [
+                    { text: "输入 (Input)", correct: true },
+                    { text: "计算 (Processing)", correct: false },
+                    { text: "输出 (Output)", correct: false }
+                ]
+            },
+            {
+                id: 103,
+                image: "img/语音识别助手.jpg",
+                name: "智能语音助手",
+                question: "在该系统中，【扬声器播放音乐】属于哪个环节？",
+                options: [
+                    { text: "输入 (Input)", correct: false },
+                    { text: "计算 (Processing)", correct: false },
+                    { text: "输出 (Output)", correct: true }
+                ]
+            },
+            {
+                id: 104,
+                image: "img/自动驾驶.jpg",
+                name: "自动驾驶汽车",
+                question: "在该系统中，【AI芯片分析路况】属于哪个环节？",
+                options: [
+                    { text: "输入 (Input)", correct: false },
+                    { text: "计算 (Processing)", correct: true },
+                    { text: "输出 (Output)", correct: false }
+                ]
+            },
+            {
+                id: 105,
+                image: "img/智能手表.jpg",
+                name: "智能运动手表",
+                question: "在该系统中，【心率传感器检测脉搏】属于哪个环节？",
+                options: [
+                    { text: "输入 (Input)", correct: true },
+                    { text: "计算 (Processing)", correct: false },
+                    { text: "输出 (Output)", correct: false }
+                ]
+            },
+            {
+                id: 106,
+                image: "img/工业机器人.jpg",
+                name: "工业机器人",
+                question: "在该系统中，【机械臂执行抓取动作】属于哪个环节？",
+                options: [
+                    { text: "输入 (Input)", correct: false },
+                    { text: "计算 (Processing)", correct: false },
+                    { text: "输出 (Output)", correct: true }
+                ]
+            },
+            {
+                id: 107,
+                image: "img/在线翻译.jpg",
+                name: "在线翻译系统",
+                question: "在该系统中，【服务器将中文转换为法文】属于哪个环节？",
+                options: [
+                    { text: "输入 (Input)", correct: false },
+                    { text: "计算 (Processing)", correct: true },
+                    { text: "输出 (Output)", correct: false }
+                ]
+            },
+            {
+                id: 108,
+                image: "img/手机支付.jpg",
+                name: "手机扫码支付",
+                question: "在该系统中，【摄像头扫描二维码】属于哪个环节？",
+                options: [
+                    { text: "输入 (Input)", correct: true },
+                    { text: "计算 (Processing)", correct: false },
+                    { text: "输出 (Output)", correct: false }
+                ]
+            }
+        ];
+
+        /* ================= STATE ================= */
+        let gameQueue = []; // Array of types: ['city', 'tech'] or ['tech', 'city']
+        let currentStageIndex = 0;
+        let completedCount = 0;
+        
+        let currentCityPair = null;
+        let currentTechData = null;
+        let isProcessing = false;
+
+        /* ================= INIT ================= */
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            resetGame();
+        });
+
+        function resetGame() {
+            isProcessing = false;
+            completedCount = 0;
+            currentStageIndex = 0;
+            updateScore();
+            
+            // Randomize order of 2 question types
+            gameQueue = Math.random() > 0.5 ? ['city', 'tech'] : ['tech', 'city'];
+            
+            // Reset Map Visuals
+            document.querySelectorAll('.map-dot').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.map-line').forEach(el => el.remove());
+            
+            loadStage();
+        }
+
+        function loadStage() {
+            // Check completion
+            if (currentStageIndex >= gameQueue.length) {
+                showFinalVictory();
+                return;
+            }
+
+            const type = gameQueue[currentStageIndex];
+            const feedbackText = document.getElementById('feedback-text');
+            feedbackText.classList.add('hidden');
+            document.getElementById('modal-backdrop').classList.add('hidden');
+            isProcessing = false;
+
+            if (type === 'city') {
+                setupCityRound();
+            } else {
+                setupTechRound();
+            }
+        }
+
+        /* ================= TYPE 1: CITY LOGIC ================= */
+        function setupCityRound() {
+            document.getElementById('question-title').textContent = "挑战 1：谁先迎来黎明？";
+            document.getElementById('header-subtitle').textContent = "点击你认为更早看到日出的城市";
+            document.getElementById('map-container').classList.remove('hidden');
+            
+            const cardsContainer = document.getElementById('cards-container');
+            cardsContainer.className = "grid grid-cols-1 md:grid-cols-2 gap-6 w-full mb-10"; // Grid layout
+            cardsContainer.innerHTML = '';
+
+            // Pick random pair
+            const randomIndex = Math.floor(Math.random() * cityData.length);
+            currentCityPair = cityData[randomIndex];
+
+            // Randomize side
+            const showChinaLeft = Math.random() > 0.5;
+            const leftCity = showChinaLeft ? currentCityPair.china : currentCityPair.france;
+            const rightCity = showChinaLeft ? currentCityPair.france : currentCityPair.china;
+            const leftCountry = showChinaLeft ? 'china' : 'france';
+            const rightCountry = showChinaLeft ? 'france' : 'china';
+
+            cardsContainer.appendChild(createCityCard(leftCity, leftCountry));
+            cardsContainer.appendChild(createCityCard(rightCity, rightCountry));
+        }
+
+        function createCityCard(city, country) {
+            const div = document.createElement('div');
+            div.className = 'city-card relative h-64 sm:h-80 md:h-96 rounded-2xl overflow-hidden shadow-xl group border-2 border-slate-700 bg-slate-800';
+            div.innerHTML = `
+                <img src="${city.img}" alt="${city.name}" class="absolute inset-0 w-full h-full object-contain transition duration-700 group-hover:scale-110 opacity-80 group-hover:opacity-100 bg-slate-900">
+                <div class="card-overlay absolute inset-0 flex flex-col justify-end p-6">
+                    <h2 class="text-3xl font-bold text-white mb-1 drop-shadow-md">${city.name}</h2>
+                    <p class="text-slate-300 text-sm font-semibold tracking-wider uppercase">${city.pinyin}</p>
+                </div>
+            `;
+            div.onclick = () => handleCityChoice(div, country);
+            return div;
+        }
+
+        function handleCityChoice(cardElement, selectedCountry) {
+            if (isProcessing) return;
+            isProcessing = true;
+
+            const feedbackText = document.getElementById('feedback-text');
+            feedbackText.classList.remove('hidden');
+
+            if (selectedCountry === 'china') {
+                // Correct
+                cardElement.classList.add('correct');
+                feedbackText.textContent = "✅ 回答正确！";
+                feedbackText.className = "text-xl font-bold text-green-400 animate-bounce";
+
+                
+                visualizeMapSuccess();
+                showSuccessModal("地理小达人！", "中国位于东八区，比法国（东一区）更早看到太阳。");
+            } else {
+                // Wrong
+                cardElement.classList.add('wrong');
+                feedbackText.textContent = "再试一次！地球自转方向是自西向东哦";
+                feedbackText.className = "text-xl font-bold text-red-400";
+                
+                setTimeout(() => {
+                    cardElement.classList.remove('wrong');
+                    isProcessing = false;
+                }, 1500);
+            }
+        }
+
+        function visualizeMapSuccess() {
+            // Light up dots
+            const dotC = document.getElementById(`dot-${currentCityPair.china.pinyin}`);
+            const dotF = document.getElementById(`dot-${currentCityPair.france.pinyin}`);
+            if(dotC) dotC.classList.add('active');
+            if(dotF) dotF.classList.add('active');
+
+            // Draw line
+            const mapSvg = document.getElementById('world-map');
+            const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            line.setAttribute("x1", currentCityPair.france.x);
+            line.setAttribute("y1", currentCityPair.france.y);
+            line.setAttribute("x2", currentCityPair.china.x);
+            line.setAttribute("y2", currentCityPair.china.y);
+            line.setAttribute("class", "map-line animate");
+            
+            const firstDot = mapSvg.querySelector('.map-dot');
+            mapSvg.insertBefore(line, firstDot);
+        }
+
+        /* ================= TYPE 2: TECH LOGIC ================= */
+        function setupTechRound() {
+            document.getElementById('question-title').textContent = "挑战 2：科技系统的奥秘";
+            document.getElementById('header-subtitle').textContent = "识别系统中的输入、计算与输出";
+            document.getElementById('map-container').classList.add('hidden'); // Hide map for this round
+
+            const cardsContainer = document.getElementById('cards-container');
+            cardsContainer.className = "flex flex-col w-full max-w-2xl mx-auto mb-10"; // Single column layout
+            cardsContainer.innerHTML = '';
+
+            // Pick random tech question
+            const randomIndex = Math.floor(Math.random() * techData.length);
+            currentTechData = techData[randomIndex];
+
+            // 1. Image Area
+            const imgDiv = document.createElement('div');
+            imgDiv.className = "w-full h-64 sm:h-80 rounded-xl overflow-hidden shadow-lg border border-slate-700 relative mb-6";
+            imgDiv.innerHTML = `
+                <img src="${currentTechData.image}" class="w-full h-full object-contain opacity-90 bg-slate-900">
+                <div class="absolute bottom-0 w-full bg-slate-900/80 p-4">
+                    <h3 class="text-xl font-bold text-amber-400">${currentTechData.name}</h3>
+                </div>
+            `;
+            cardsContainer.appendChild(imgDiv);
+
+            // 2. Question Text
+            const qText = document.createElement('h3');
+            qText.className = "text-lg text-white mb-4 font-bold";
+            qText.textContent = currentTechData.question;
+            cardsContainer.appendChild(qText);
+
+            // 3. Options Grid
+            const optsDiv = document.createElement('div');
+            optsDiv.className = "grid grid-cols-1 gap-3 w-full";
+            
+            // Shuffle options visually but keep reference
+            const shuffledOptions = [...currentTechData.options].sort(() => Math.random() - 0.5);
+
+            shuffledOptions.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = "tech-option w-full py-3 sm:py-4 px-4 sm:px-6 rounded-lg bg-slate-800 border border-slate-600 text-left text-slate-200 font-semibold hover:border-amber-400";
+                btn.textContent = opt.text;
+                btn.onclick = () => handleTechChoice(btn, opt.correct);
+                optsDiv.appendChild(btn);
+            });
+            cardsContainer.appendChild(optsDiv);
+        }
+
+        function handleTechChoice(btn, isCorrect) {
+            if (isProcessing) return;
+            isProcessing = true;
+
+            const feedbackText = document.getElementById('feedback-text');
+            feedbackText.classList.remove('hidden');
+
+            // Disable all buttons
+            const allBtns = document.querySelectorAll('.tech-option');
+            allBtns.forEach(b => b.disabled = true);
+
+            if (isCorrect) {
+                btn.classList.add('correct');
+                feedbackText.textContent = "✅ 回答正确！";
+                feedbackText.className = "text-xl font-bold text-green-400 animate-bounce";
+
+                showSuccessModal("科技新星！", "你准确识别了系统的工作原理。");
+            } else {
+                btn.classList.add('wrong');
+                feedbackText.textContent = "再试一次！请仔细思考系统的工作流程。";
+                feedbackText.className = "text-xl font-bold text-red-400";
+                
+                setTimeout(() => {
+                    btn.classList.remove('wrong');
+                    allBtns.forEach(b => b.disabled = false);
+                    isProcessing = false;
+                }, 1500);
+            }
+        }
+
+        /* ================= COMMON ================= */
+        function showSuccessModal(title, msg) {
+            completedCount++;
+            updateScore();
+            
+            setTimeout(() => {
+                document.getElementById('modal-title').textContent = title;
+                document.getElementById('modal-message').textContent = msg;
+                document.getElementById('modal-icon').textContent = "🎉";
+                
+                const btn = document.getElementById('modal-btn');
+                
+                if (completedCount >= 2) {
+                    btn.textContent = "领取通关证书";
+                    btn.onclick = finishGame;
+                } else {
+                    btn.textContent = "下一题";
+                    btn.onclick = nextStep;
+                }
+                
+                document.getElementById('modal-backdrop').classList.remove('hidden');
+            }, 800);
+        }
+
+        function nextStep() {
+            currentStageIndex++;
+            loadStage();
+        }
+
+        function finishGame() {
+            document.getElementById('modal-title').textContent = "完美通关！";
+            document.getElementById('modal-message').textContent = "你已完成中法科技与文化之旅的所有挑战！";
+            document.getElementById('modal-icon').textContent = "🏆";
+            
+            const btn = document.getElementById('modal-btn');
+            btn.textContent = "再玩一次";
+            btn.onclick = () => {
+                document.getElementById('modal-backdrop').classList.add('hidden');
+                resetGame();
+            };
+            
+            // Play victory voice with error handling
+            try {
+                const victoryVoice = document.getElementById('victory-voice');
+                // 使用百度语音合成API生成"恭喜你通关啦"的语音
+                victoryVoice.src = `https://tts.baidu.com/text2audio?tex=恭喜你通关啦&cuid=baiduid&lan=zh&ctp=1&pdt=301&vol=9&rate=16000&per=0`;
+                victoryVoice.currentTime = 0;
+                victoryVoice.play().catch(err => console.log('Victory voice play failed:', err));
+            } catch (error) {
+                console.log('Victory voice error:', error);
+            }
+        }
+
+        function showFinalVictory() {
+            // Should be handled by finishGame, but strictly if loop exceeds
+            finishGame();
+        }
+
+        function updateScore() {
+            document.getElementById('score-display').textContent = `${completedCount} / 2`;
+        }
+
+        function initMap() {
+            const mapSvg = document.getElementById('world-map');
+            if(!mapSvg) return;
+            // Clear existing dots just in case
+            while (mapSvg.lastChild && mapSvg.lastChild.tagName !== 'path' && mapSvg.lastChild.tagName !== 'line') {
+                 // Keep the land paths and grid lines (assumed they are first)
+                 // This is a bit risky if structure changes, so better to just append if empty or clear safely.
+                 // Actually, let's just ensure we don't duplicate.
+                 break; 
+            }
+            
+            // Clean up dots if any exist from previous renders
+            document.querySelectorAll('.map-dot').forEach(e => e.remove());
+
+            cityData.forEach(pair => {
+                const dotC = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                dotC.setAttribute("cx", pair.china.x);
+                dotC.setAttribute("cy", pair.china.y);
+                dotC.setAttribute("class", "map-dot");
+                dotC.setAttribute("id", `dot-${pair.china.pinyin}`);
+                mapSvg.appendChild(dotC);
+
+                const dotF = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                dotF.setAttribute("cx", pair.france.x);
+                dotF.setAttribute("cy", pair.france.y);
+                dotF.setAttribute("class", "map-dot");
+                dotF.setAttribute("id", `dot-${pair.france.pinyin}`);
+                mapSvg.appendChild(dotF);
+            });
+        }
+    </script>
+</body>
+</html>
